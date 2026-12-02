@@ -21,6 +21,12 @@ const sequelize = new Sequelize(
 
 const connectPostgresDB = async () => {
     await sequelize.authenticate();
+    await sequelize.query(`
+        CREATE SEQUENCE IF NOT EXISTS public.ticket_number_seq
+        START WITH 1
+        INCREMENT BY 1
+        NO CYCLE;
+    `);
     console.log(`PostgreSQL connected successfully port:${process.env.PGPORT}`);
 }
 
