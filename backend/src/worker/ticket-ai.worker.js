@@ -7,10 +7,10 @@ import {
     redisConnection,
     TICKET_AI_QUEUE
 } from "../queues/ticketQueue.js";
-
+import mapTicketAnalysis from "../utils/mapTicketAnalysis.js";
 import Ticket from "../model/tickets.model.js";
 import Category from "../model/category.model.js";
-import TicketAIAnalysis from "../model/ticket-ai-analysis.model.js";
+import AITicketAnalysis from "../model/ticket-ai-analysis.model.js";
 
 // --------------------------------------------------
 // Gemini initialization
@@ -19,8 +19,6 @@ import TicketAIAnalysis from "../model/ticket-ai-analysis.model.js";
 const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY
 });
-
-const GEMINI_MODEL = "gemini-3.8-flash";
 
 // --------------------------------------------------
 // 1. Joi schema - backend validation
@@ -194,7 +192,7 @@ const geminiAgentDraftSchema = {
 // 3. Generate AI analysis
 // --------------------------------------------------
 
-const generateTicketAnalysis = async (ticket, categories) => {
+const generateTicketAnalysis = async (ticket, categories, model) => {
 
     const categoryContext = categories.map(category => ({
         id: category.id,
@@ -250,8 +248,7 @@ const generateTicketAnalysis = async (ticket, categories) => {
                  `;
 
     const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
-
+        model,
         contents: prompt,
 
         config: {
@@ -312,11 +309,16 @@ const generateTicketAnalysis = async (ticket, categories) => {
 const processTicketAiJob = async (job) => {
 
     const { ticketId } = job.data;
-
+    const model = process.env.GEMINI_MODEL;
     console.log(`Starting AI analysis for ticket: ${ticketId}`);
 
     const ticket = await Ticket.findByPk(ticketId);
-
+    if (!model) {
+        return {
+            skipped: true,
+            reason: 'ai model not found'
+        }
+    }
     if (!ticket) {
         return {
             skipped: true,
@@ -324,7 +326,10 @@ const processTicketAiJob = async (job) => {
         };
     }
 
-    // Update PostgreSQL status
+    // Capture original ticket update timestamp
+    const sourceUpdatedAt = ticket.updatedAt;
+
+    // Update PostgreSQL AI status
     await ticket.update({
         aiStatus: "processing"
     });
@@ -334,53 +339,60 @@ const processTicketAiJob = async (job) => {
         where: {
             isActive: true
         },
-        attributes: [
-            "id",
-            "name",
-            "description"
-        ]
+        attributes: ["id", "name", "description"]
     });
 
-    // Generate and validate AI response
+    // Generate AI analysis
     const analysis = await generateTicketAnalysis(
         ticket,
-        categories
+        categories,
+        model
     );
 
-    // Save analysis in MongoDB
-    // One latest analysis document per ticket
-    await TicketAIAnalysis.findOneAndUpdate(
+    // Get analysis version
+    const latestAnalysis = await AITicketAnalysis
+        .findOne({ ticketId: String(ticket.id) })
+        .sort({ analysisVersion: -1 })
+        .select("analysisVersion")
+        .lean();
+
+    const nextVersion = (latestAnalysis?.analysisVersion ?? 0) + 1;
+
+    // Map Gemini response to MongoDB structure
+    const mappedAnalysis = mapTicketAnalysis(
+        analysis,
+        { ...ticket.toJSON(), updatedAt: sourceUpdatedAt },
+        nextVersion,
+        model
+    );
+
+    // Save AI analysis in MongoDB
+    await AITicketAnalysis.findOneAndUpdate(
         {
-            ticketId: String(ticket.id)
+            ticketId: String(ticket.id),
+            analysisVersion: nextVersion
         },
         {
-            $set: {
-                ticketId: String(ticket.id),
-                ticketNumber: ticket.ticketNumber,
-                analysis,
-                draftStatus: "pending_agent_review",
-                model: GEMINI_MODEL,
-                analyzedAt: new Date(),
-                sourceUpdatedAt: ticket.updatedAt
-            }
+            $set: mappedAnalysis
         },
         {
             upsert: true,
-            new: true,
+            returnDocument: "after",
             runValidators: true,
             setDefaultsOnInsert: true
         }
     );
 
-    // Mark AI analysis completed
+    // Update PostgreSQL status
     await ticket.update({
         aiStatus: "completed"
     });
 
-    console.log(`AI analysis completed: ${ticket.ticketNumber}`);
+    console.log(`AI analysis completed: ${ticket.ticketId}`);
 
     return {
         ticketId: ticket.id,
+        analysisVersion: nextVersion,
         status: "completed"
     };
 };

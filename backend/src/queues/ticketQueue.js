@@ -10,12 +10,12 @@ export const TICKET_AI_QUEUE = "ticket-ai-analysis";
 export const ticketAiQueue = new Queue(TICKET_AI_QUEUE, {
     connection: redisConnection,
     defaultJobOptions: {
-        attempts: 3,
+        attempts: 5,
         backoff: {
             type: "exponential",
-            delay: 2000, // 2s, 4s, 8s
+            delay: 50000,  // 5s, 10s, 20s, 40s
         },
-        removeOnComplete: { count: 500 },
-        removeOnFail: { count: 1000 },
+        removeOnComplete: 100,
+        removeOnFail: 500
     },
 })

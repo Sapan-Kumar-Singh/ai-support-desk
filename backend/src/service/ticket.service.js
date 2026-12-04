@@ -117,7 +117,7 @@ const reopenTicket = async (ticketId, customerId) => {
     return ticket;
 };
 
-const getAllTickets = async ({ page, limit, status, priority, categoryId, assignedAgentId }) => {
+const getAllTickets = async ({ page = 1, limit = 10, status, priority, categoryId, assignedAgentId }) => {
 
     const offset = (page - 1) * limit;
 

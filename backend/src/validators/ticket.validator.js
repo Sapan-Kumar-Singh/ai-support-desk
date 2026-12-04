@@ -69,4 +69,8 @@ const ticketStatusSchema = Joi.object({
     'object.base': 'Request body must be a valid JSON object',
 });
 
-export { createTicketSchema, getAllTicketsQuerySchema, ticketPrioritySchema, ticketStatusSchema };
+const assignedSchema = Joi.object({
+    assignedAgentId: Joi.string().guid({ version: ['uuidv4'] })
+        .required()
+})
+export { createTicketSchema, getAllTicketsQuerySchema, ticketPrioritySchema, ticketStatusSchema, assignedSchema };

@@ -13,7 +13,15 @@ const validate = (schema, property = 'body') => (req, res, next) => {
 
         return next(new ApiError(400, 'Validation failed', details));
     }
-    req[property] = value;
+
+    if (property === "query") {
+        req.validatedQuery = value;
+    } else if (property === "params") {
+        req.validatedParams = value;
+    } else {
+        req[property] = value;
+    }
+
     next();
 }
 

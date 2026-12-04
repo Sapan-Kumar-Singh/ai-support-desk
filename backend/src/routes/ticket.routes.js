@@ -6,6 +6,7 @@ import {
     getAllTicketsQuerySchema,
     ticketPrioritySchema,
     ticketStatusSchema,
+    assignedSchema
 } from '../validators/ticket.validator.js';
 import authorize from '../middleware/authorize.js';
 import {
@@ -31,7 +32,7 @@ router.get('/my', authorize('customer'), getMyTicketsController);
 router.get('/:id', validate(idParamSchema, 'params'), authorize('customer', 'admin', 'agent'), getTicketDetailController);
 router.patch('/:id/reopen', validate(idParamSchema, 'params'), authorize('customer'), reopenTicketController);
 router.get('/', validate(getAllTicketsQuerySchema, 'query'), authorize('admin'), getAllTicketsController);
-router.patch('/:id/assign', validate(idParamSchema, 'params'), authorize('admin'), assignTicketController);
+router.patch('/:id/assign', validate(idParamSchema, 'params'), validate(assignedSchema), authorize('admin'), assignTicketController);
 router.patch('/:id/priority', validate(idParamSchema, 'params'), validate(ticketPrioritySchema), authorize('admin'), ticketPriorityController);
 router.patch('/:id/status', validate(idParamSchema, 'params'), validate(ticketStatusSchema), authorize('admin', 'agent'), ticketStatusController);
 router.get('/assigned', validate(paginationSchema, 'query'), authorize('agent'), getAssignedTicketsController);

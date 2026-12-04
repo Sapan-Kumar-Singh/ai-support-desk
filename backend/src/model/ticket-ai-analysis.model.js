@@ -9,13 +9,17 @@ const classificationSchema = new Schema({
     },
     suggestedPriority: {
         type: String,
-        enum: ['low', 'medium', 'high', 'urgent'],
+        enum: ["low", "medium", "high", "urgent"],
+        default: null
+    },
+    urgencyReason: {
+        type: String,
         default: null
     },
     sentiment: {
         type: String,
-        enum: ['positive', 'neutral', 'negative'],
-        default: 'neutral'
+        enum: ["positive", "neutral", "negative"],
+        default: "neutral"
     },
     confidence: {
         type: Number,
@@ -25,7 +29,24 @@ const classificationSchema = new Schema({
     }
 }, { _id: false });
 
-// 2. Issue details
+// 2. AI checklist
+const agentChecklistSchema = new Schema({
+    step: {
+        type: String,
+        required: true
+    },
+    purpose: {
+        type: String,
+        required: true
+    },
+    status: {
+        type: String,
+        enum: ["pending", "completed", "skipped"],
+        default: "pending"
+    }
+}, { _id: false });
+
+// 3. Issue details
 const issueDetailsSchema = new Schema({
     issueType: {
         type: String,
@@ -43,7 +64,7 @@ const issueDetailsSchema = new Schema({
     }]
 }, { _id: false });
 
-// 3. AI recommendations
+// 4. AI recommendations
 const recommendationSchema = new Schema({
     action: {
         type: String,
@@ -70,7 +91,7 @@ const recommendationSchema = new Schema({
     }
 }, { _id: false });
 
-// 4. Suggested reply
+// 5. Suggested reply
 const suggestedReplySchema = new Schema({
     content: {
         type: String,
@@ -83,7 +104,35 @@ const suggestedReplySchema = new Schema({
     }
 }, { _id: false });
 
-// 5. AI processing information
+// 6. reply schema
+const replyDraftSchema = new Schema({
+    purpose: {
+        type: String,
+        enum: [
+            "initial_response",
+            "request_information",
+            "follow_up",
+            "resolution"
+        ],
+        required: true
+    },
+    tone: {
+        type: String,
+        enum: ["professional", "friendly", "empathetic"],
+        required: true
+    },
+    content: {
+        type: String,
+        required: true
+    },
+    status: {
+        type: String,
+        enum: ["pending", "approved", "rejected", "sent"],
+        default: "pending"
+    }
+}, { _id: false });
+
+// 6. AI processing information
 const processingSchema = new Schema({
     status: {
         type: String,
@@ -108,8 +157,8 @@ const processingSchema = new Schema({
     }
 }, { _id: false });
 
-// 6. Main AI analysis schema
-const ticketAIAnalysisSchema = new Schema({
+// 7. Main AI analysis schema
+const AITicketAnalysisSchema = new Schema({
     ticketId: {
         type: String,
         required: true,
@@ -131,7 +180,15 @@ const ticketAIAnalysisSchema = new Schema({
         type: classificationSchema,
         default: () => ({})
     },
+    agentChecklist: {
+        type: [agentChecklistSchema],
+        default: []
+    },
 
+    replyDrafts: {
+        type: [replyDraftSchema],
+        default: []
+    },
     issueDetails: {
         type: issueDetailsSchema,
         default: () => ({})
@@ -159,21 +216,21 @@ const ticketAIAnalysisSchema = new Schema({
 
 }, {
     timestamps: true,
-    collection: 'ticket_ai_analyses'
+    collection: 'ai_ticket_analysis'
 });
 
 // Each analysis version must be unique for a ticket.
-ticketAIAnalysisSchema.index(
+AITicketAnalysisSchema.index(
     { ticketId: 1, analysisVersion: 1 },
     { unique: true }
 );
 
-const TicketAIAnalysis = mongoose.model(
-    'ticket_ai_analysis',
-    ticketAIAnalysisSchema
+const AITicketAnalysis = mongoose.model(
+    'ai_ticket_analysis',
+    AITicketAnalysisSchema
 );
 
-export default TicketAIAnalysis;
+export default AITicketAnalysis;
 
 
 
